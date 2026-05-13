@@ -2,7 +2,7 @@ from selenium import webdriver
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
-import time
+import json
 
 def configurar_driver(url):
   driver = webdriver.Chrome()
@@ -19,20 +19,63 @@ def procurar_vagas(driver):
   cargo = driver.find_element(By.ID, "keywordsCombo")
 
   cargo.clear()
-  cargo.send_keys("Analista de tecnologia da informação")
+  cargo.send_keys("TI")
   cargo.send_keys(Keys.RETURN)
 
-def extrair_vagas(driver):
-  vagas = driver.find_elements(By.CLASS_NAME, "js_vacancyHeaderTitle")
+def extrair_vagas(driver, limite=2):
+  guia_primeira = driver.window_handles[0]
+  vagas = driver.find_elements(By.CSS_SELECTOR, "div.d-flex.gap-8.justify-content-between > a")
+  dados_extraidos = []
+  contador = 0
+
+  for vaga in vagas:
+    if contador >= limite:
+      break
+
+    link = vaga.get_attribute("href")
+
+    driver.execute_script(f"window.open('{link}')")
+    guia_segunda = driver.window_handles[1]
+    driver.switch_to.window(guia_segunda)
+
+    vaga_nome = driver.find_element(By.CLASS_NAME, "js_vacancyHeaderTitle").text
+    vaga_empresa = driver.find_element(By.CSS_SELECTOR, "div.d-flex.justify-content-between.text-break.mb-16 > div:nth-child(1) > div.d-flex.mb-4.align-items-baseline > div.h4 > a").get_attribute("title")
+    vaga_empresa = vaga_empresa.removesuffix(" Trabalhe Conosco").strip()
+    vaga_local = driver.find_element(By.CSS_SELECTOR, "div.d-flex.justify-content-between.text-break.mb-16 > div:nth-child(1) > div:nth-child(3) > div:nth-child(1)").text
+    vaga_descricao = driver.find_element(By.CSS_SELECTOR, "div > form > div.pt-24.text-medium.js_vacancyDataPanels.js_applyVacancyHidden > p.mb-16.text-break.white-space-pre-line").text
+    vaga_data = driver.find_element(By.CSS_SELECTOR, "div.d-flex.justify-content-between.text-break.mb-16 > div.ml-16.js_applyVacancyHidden.js_visibleWhileKillers > div").text
+    vaga_modelo_de_trabalho = driver.find_element(By.CSS_SELECTOR, "div.d-flex.justify-content-between.text-break.mb-16 > div:nth-child(1) > div:nth-child(3) > div.text-medium.small.font-weight-bold.mb-4").text
+
+    dados = {
+      "nome": vaga_nome,
+      "empresa": vaga_empresa,
+      "local": vaga_local,
+      "descricao": vaga_descricao,
+      "data": vaga_data,
+      "modelo_de_trabalho": vaga_modelo_de_trabalho
+    }
+
+    dados_extraidos.append(dados)
+
+    driver.close()
+    driver.switch_to.window(guia_primeira)
+    contador += 1
+
+  return dados_extraidos
+
+def salvar_em_json(dados):
+  with open("vagas.json", "w", encoding="utf-8") as f:
+    json.dump(dados, f, ensure_ascii=False, indent=4)
 
 def main():
-  url = "https://www.infojobs.com.br/empregos.aspx"
+  url = "https://www.infojobs.com.br/empregos.aspx?palabra=TI"
   driver = configurar_driver(url)
 
   try:
     procurar_vagas(driver)
-    extrair_vagas(driver)
-    time.sleep(3)
+    vagas = extrair_vagas(driver, limite=2)  # Especificar o limite aqui
+    salvar_em_json(vagas)
+    print(f"[OK] {len(vagas)} vagas salvas em 'vagas.json'")
   finally:
     driver.quit()
     print("[OK] Driver encerrado.")
