@@ -46,13 +46,34 @@ def extrair_vagas(driver, limite=2):
     vaga_data = driver.find_element(By.CSS_SELECTOR, "div.d-flex.justify-content-between.text-break.mb-16 > div.ml-16.js_applyVacancyHidden.js_visibleWhileKillers > div").text
     vaga_modelo_de_trabalho = driver.find_element(By.CSS_SELECTOR, "div.d-flex.justify-content-between.text-break.mb-16 > div:nth-child(1) > div:nth-child(3) > div.text-medium.small.font-weight-bold.mb-4").text
 
+    try:
+      vaga_exigencia = driver.find_element(By.CSS_SELECTOR, "div > form > div.pt-24.text-medium.js_vacancyDataPanels.js_applyVacancyHidden > div:nth-child(7) > ul")
+      vaga_exigencia = [li.text for li in vaga_exigencia.find_elements(By.TAG_NAME, "li")]
+    except:
+      vaga_exigencia = []
+    
+    try:
+      vaga_valorizado = driver.find_element(By.CSS_SELECTOR, "div > form > div.pt-24.text-medium.js_vacancyDataPanels.js_applyVacancyHidden > div:nth-child(9) > ul")
+      vaga_valorizado = [li.text for li in vaga_valorizado.find_elements(By.TAG_NAME, "li")]
+    except:
+      vaga_valorizado = []
+
+    try:
+      vaga_habilidade = driver.find_elements(By.CLASS_NAME, "tag-outline-primary")
+      vaga_habilidade = [i.text for i in vaga_habilidade]
+    except:
+      vaga_habilidade = []
+
     dados = {
       "nome": vaga_nome,
       "empresa": vaga_empresa,
       "local": vaga_local,
       "descricao": vaga_descricao,
       "data": vaga_data,
-      "modelo_de_trabalho": vaga_modelo_de_trabalho
+      "modelo_de_trabalho": vaga_modelo_de_trabalho,
+      "exigencia": vaga_exigencia,
+      "valorizado": vaga_valorizado,
+      "habilidade": vaga_habilidade
     }
 
     dados_extraidos.append(dados)
@@ -73,7 +94,7 @@ def main():
 
   try:
     procurar_vagas(driver)
-    vagas = extrair_vagas(driver, limite=2)  # Especificar o limite aqui
+    vagas = extrair_vagas(driver, limite=20)
     salvar_em_json(vagas)
     print(f"[OK] {len(vagas)} vagas salvas em 'vagas.json'")
   finally:
